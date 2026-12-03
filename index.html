@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
+  <meta name="robots" content="noindex, nofollow">
+  <title>sem título</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 fill=%22%23000%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%223%22 fill=%22%23c0504d%22/%3E%3C/svg%3E" type="image/svg+xml">
+  <!-- Visual base (o mesmo do primeiro site) -->
+  <style>
+/* ==========================================================
+   ARG — Primeiro contato
+   Paleta
+   --preto  fundo
+   --osso   texto da entidade
+   --cinza  elementos secundários
+   --linha  linha do campo de resposta
+   --sangue erros e interferência
+   ========================================================== */
+:root {
+  --preto: #000;
+  --osso: #d8d3c4;
+  --cinza: #8a867b;
+  --linha: #4a463e;
+  --sangue: #c0504d;
+  --voz: Georgia, "Times New Roman", serif;
+  --maquina: ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html {
+  background: var(--preto);
+  color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  overflow-x: hidden;
+  background: var(--preto);
+  color: var(--osso);
+  font-family: var(--voz);
+  padding:
+    max(1.25rem, env(safe-area-inset-top))
+    max(1.25rem, env(safe-area-inset-right))
+    max(1.25rem, env(safe-area-inset-bottom))
+    max(1.25rem, env(safe-area-inset-left));
+}
+
+/* Escurecimento nas bordas e linhas de varredura */
+body::before {
+  content: "";
+  position: fixed; inset: 0; z-index: 2; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 35%, rgba(0, 0, 0, .88) 100%);
+}
+body::after {
+  content: "";
+  position: fixed; inset: 0; z-index: 3; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, .3) 2px 3px);
+}
+
+/* Chuvisco de TV */
+#ruido {
+  position: fixed; inset: 0; z-index: 0;
+  width: 100%; height: 100%;
+  opacity: .07;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* Rasgo horizontal que aparece nas falhas */
+#rasgo {
+  position: fixed; left: 0; right: 0; top: 40%; height: 3px; z-index: 2;
+  background: rgba(216, 211, 196, .2);
+  mix-blend-mode: screen;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#cena {
+  position: relative; z-index: 1;
+  width: min(34rem, 100%);
+  transition: opacity 1.4s ease;
+}
+body.apagando #cena { opacity: 0; }
+
+/* ---------- Texto da entidade ---------- */
+.fala {
+  position: relative;
+  margin: 0 0 2.75rem;
+  font-size: clamp(1.65rem, 6.2vw, 2.6rem);
+  line-height: 1.25;
+  letter-spacing: .01em;
+  text-shadow: 0 0 10px rgba(216, 211, 196, .18);
+  filter: url(#distorcao);
+  animation: cintilar 11s steps(1) infinite, oscilar 8s steps(1) infinite;
+}
+
+/* Estrutura montada pelo JS: o fantasma reserva o espaço do texto final,
+   o texto visível "digita" por cima e o leitor de tela recebe a frase inteira. */
+.fantasma { visibility: hidden; display: block; }
+.visual { position: absolute; inset: 0; display: block; }
+.visual.digitando::after {
+  content: "";
+  display: inline-block;
+  width: .5ch; height: .95em;
+  margin-left: .12em;
+  vertical-align: -.1em;
+  background: currentColor;
+  animation: piscar 1s steps(1) infinite;
+}
+
+.so-leitor {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* ---------- Mensagem cifrada ---------- */
+.cifra {
+  position: relative;
+  margin: 0 0 2.25rem;
+  font-family: var(--maquina);
+  font-size: clamp(1.15rem, 5vw, 1.7rem);
+  letter-spacing: .22em;
+  line-height: 1.5;
+  text-shadow: 0 0 8px rgba(216, 211, 196, .2);
+  filter: url(#distorcao);
+}
+
+/* Elementos que surgem aos poucos */
+.surgir { opacity: 0; visibility: hidden; }
+.surgir.visivel { opacity: 1; visibility: visible; transition: opacity 1.6s ease; }
+
+/* ---------- Campo de resposta ---------- */
+.campo {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  border-bottom: 1px solid var(--linha);
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.campo:focus-within {
+  border-bottom-color: var(--osso);
+  box-shadow: 0 1px 0 var(--osso);
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  padding: .6rem 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: var(--osso);
+  caret-color: var(--sangue);
+  font: 1.25rem var(--maquina); /* 16px ou mais evita zoom automático no iPhone */
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0 .25rem;
+  border: 0;
+  background: none;
+  color: var(--cinza);
+  font: 1rem var(--voz);
+  cursor: pointer;
+  transition: color .2s ease;
+}
+button:hover { color: var(--osso); }
+button:focus-visible { outline: 2px solid var(--osso); outline-offset: 2px; }
+button:disabled { opacity: .4; cursor: default; }
+
+/* ---------- Resposta da entidade ---------- */
+.eco {
+  position: relative;
+  margin: 1.5rem 0 0;
+  min-height: 1.5em;
+  font-size: clamp(1.05rem, 4vw, 1.25rem);
+  font-style: italic;
+  line-height: 1.5;
+  color: var(--sangue);
+  filter: url(#distorcao);
+}
+.eco.ok { color: var(--osso); }
+
+/* ---------- Falhas ---------- */
+body.falha #cena { animation: sacudir .18s steps(2) infinite; }
+body.falha #rasgo { opacity: 1; }
+body.falha .fala,
+body.falha .cifra,
+body.falha .eco {
+  animation: none;
+  transform: translateX(2px) skewX(-2deg);
+  text-shadow: 3px 0 rgba(255, 40, 40, .75), -3px 0 rgba(90, 170, 210, .65);
+}
+body.errou .campo { animation: tremer .35s steps(2); }
+
+@keyframes piscar   { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
+@keyframes cintilar { 0%, 91%, 100% { opacity: 1; } 92% { opacity: .5; } 93% { opacity: 1; } 95% { opacity: .75; } 96% { opacity: 1; } }
+@keyframes oscilar  { 0%, 94%, 100% { transform: none; } 95% { transform: translateX(-2px) skewX(1.5deg); } 96% { transform: translateX(3px); } }
+@keyframes sacudir  { 0% { transform: translate(0, 0); } 50% { transform: translate(-3px, 1px); } 100% { transform: translate(2px, -1px); } }
+@keyframes tremer   { 0% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 100% { transform: translateX(0); } }
+
+/* Respeita quem prefere menos movimento */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  #ruido { opacity: .04; }
+  .fala, .cifra, .eco { filter: none; }
+}
+  </style>
+
+  <!-- Estilos próprios desta página (vêm depois do visual base acima) -->
+  <style>
+    #cena { width: min(38rem, 100%); }
+
+    /* ---------- Mensagem: cada frase surge sozinha ---------- */
+    .relato { margin: 0 0 2.25rem; animation: cintilar 11s steps(1) infinite; }
+    .frase {
+      margin: 0 0 1.6rem;
+      font-size: clamp(1.2rem, 4.6vw, 1.7rem);
+      line-height: 1.5;
+      letter-spacing: .01em;
+      text-shadow: 0 0 10px rgba(216, 211, 196, .18);
+      filter: url(#distorcao);
+      opacity: 0;
+    }
+    .frase.visivel {
+      opacity: 1;
+      animation: aparecer 2.8s ease-out, oscilar 8s steps(1) 2.8s infinite;
+    }
+    @keyframes aparecer {
+      0%   { opacity: 0; transform: translateY(4px); }
+      15%  { opacity: .35; }
+      22%  { opacity: .12; }
+      45%  { opacity: .8; }
+      100% { opacity: 1; transform: none; }
+    }
+
+    #formulario { margin-top: .5rem; }
+
+    /* ---------- Depois de acertar: área do código binário ---------- */
+    .etapa-codigo { text-align: center; }
+    .codigo {
+      margin: 0;
+      padding: clamp(1.25rem, 5vw, 2.25rem) clamp(.75rem, 4vw, 1.75rem);
+      border: 1px solid var(--linha);
+      font-family: var(--maquina);
+      font-size: clamp(1.15rem, 5.4vw, 2.2rem);
+      line-height: 1.7;
+      letter-spacing: .1em;
+      overflow-wrap: anywhere;
+      color: var(--osso);
+      text-shadow: 0 0 14px rgba(216, 211, 196, .35);
+      -webkit-user-select: all;
+      user-select: all;           /* um toque/clique seleciona o código inteiro */
+    }
+    .codigo.pendente {              /* marcador enquanto o código não existe */
+      border-style: dashed;
+      color: var(--cinza);
+      text-shadow: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .legenda { margin: 1rem 0 0; color: var(--cinza); font-style: italic; line-height: 1.5; }
+    #copiar { margin-top: 1.25rem; padding: 0 .5rem; border-bottom: 1px solid var(--linha); }
+
+    body.falha .frase,
+    body.falha .codigo {
+      animation: none;
+      transform: translateX(2px) skewX(-2deg);
+      text-shadow: 3px 0 rgba(255, 40, 40, .75), -3px 0 rgba(90, 170, 210, .65);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .frase { filter: none; }
+    }
+  </style>
+  <noscript><style>.frase, .surgir { opacity: 1; visibility: visible; }</style></noscript>
+
+  <!-- Guarda simples: quem chegar aqui sem passar pelo primeiro site volta ao início.
+       A chave ("arg_etapa1") deve ser igual a chaveSessao em js/config.js.
+       Mantenha este bloco ao desenvolver a segunda página. -->
+  <script>
+    try { if (!sessionStorage.getItem("arg_etapa1")) location.replace("../"); } catch (e) { /* sem sessionStorage: segue */ }
+  </script>
+</head>
+<body>
+
+  <!-- Distorção sutil aplicada aos textos (ajustada pelo script no final do arquivo) -->
+  <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+    <filter id="distorcao" x="-5%" y="-25%" width="110%" height="150%">
+      <feTurbulence id="turbulencia" type="fractalNoise" baseFrequency="0.004 0.07" numOctaves="1" seed="3" result="ruido"/>
+      <feDisplacementMap id="deslocamento" in="SourceGraphic" in2="ruido" scale="1.6" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </svg>
+
+  <canvas id="ruido" aria-hidden="true"></canvas>
+  <div id="rasgo" aria-hidden="true"></div>
+
+  <main id="cena">
+
+    <!-- ETAPA 1: mensagem + enigma -->
+    <section id="etapa-texto">
+      <div class="relato">
+        <p class="frase">Sinto que existe algo me impedindo de atravessar.</p>
+        <p class="frase">Inúmeras vezes tentei estabelecer contato, mas todas as tentativas foram interrompidas.</p>
+        <p class="frase">Nunca consegui ultrapassar aquilo que me mantém preso.</p>
+        <p class="frase">Ontem, porém, encontrei uma maneira de alcançar vocês através de algo que ainda consegue ressoar do outro lado.</p>
+      </div>
+
+      <form id="formulario" class="surgir" autocomplete="off" novalidate>
+        <label for="resposta" class="so-leitor">Sua resposta</label>
+        <div class="campo">
+          <input id="resposta" name="resposta" type="text" maxlength="40"
+                 autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send">
+          <button type="submit">Responder</button>
+        </div>
+      </form>
+
+      <p id="eco" class="eco" role="status"></p>
+
+      <noscript>
+        <p class="eco">O sinal só chega com JavaScript ativado.</p>
+      </noscript>
+    </section>
+
+    <!-- ETAPA 2: área do código binário (aparece só depois de acertar) -->
+    <section id="etapa-codigo" class="etapa-codigo" hidden>
+      <p id="codigo" class="codigo" aria-hidden="true"></p>
+      <p id="legenda" class="legenda" hidden>Espaço reservado: o código binário será inserido aqui.</p>
+      <button id="copiar" type="button" hidden>Copiar código</button>
+    </section>
+
+  </main>
+
+  <script>
+  /* ==========================================================
+     ARG — Segunda página
+     A resposta NÃO está neste arquivo. O bloco "selado" abaixo só
+     abre com a resposta certa; o que ele guarda é o conteúdo da
+     área do código binário (hoje: um marcador "PENDENTE").
+
+     Para inserir o código binário depois, gere um novo bloco:
+       node ferramentas/gerar-segredo.mjs RESPOSTA "SEU_CODIGO_BINARIO"
+     e cole o resultado em "selado" (RESPOSTA = a palavra do acróstico). Assim o código também fica
+     invisível no código-fonte até o jogador acertar.
+     ========================================================== */
+  const CFG = {
+    selado: "V4fjVkckd//5eezVkJqSnaPlXXVlDifTbyIR2nwmujLVvQDT3XdS2rN98HMs/BEhzoB0rg==",
+    iteracoes: 250000, // igual ao da ferramenta
+
+    mensagemVazia: "Eu não ouvi nada.",
+    mensagensErro: [
+      "Não é isso que ressoa.",
+      "Ainda há algo entre nós.",
+      "Olhe melhor para o que eu escrevi.",
+      "O que eu disse tem uma forma. Você ainda não a viu.",
+      "Só o eco responde. Tente de novo.",
+      "Eu não tenho outro jeito de falar."
+    ],
+    mensagemSemSinal: "O sinal só chega por uma conexão segura.",
+    mensagemAcerto: "Ressoou. Eu consegui atravessar.",
+
+    // Marcador visual enquanto o código não existe (sem números)
+    espacoReservado: "▒▒▒▒▒▒▒▒ ▒▒▒▒▒▒▒▒ ▒▒▒▒▒▒▒▒ ▒▒▒▒▒▒▒▒",
+    chaveVista: "arg_etapa2_vista"
+  };
+
+  (() => {
+    "use strict";
+
+    const reduz = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const toqueNaTela = window.matchMedia("(pointer: coarse)").matches;
+    const $ = (id) => document.getElementById(id);
+    const frases = Array.from(document.querySelectorAll(".frase"));
+    const formulario = $("formulario");
+    const campo = $("resposta");
+    const botao = formulario.querySelector("button");
+    const eco = $("eco");
+    const etapaTexto = $("etapa-texto");
+    const etapaCodigo = $("etapa-codigo");
+    const codigoEl = $("codigo");
+    const legenda = $("legenda");
+    const copiar = $("copiar");
+    const rasgo = $("rasgo");
+    const turbulencia = $("turbulencia");
+    const deslocamento = $("deslocamento");
+
+    const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+    const sorteio = (min, max) => min + Math.random() * (max - min);
+
+    /* ---------- Resposta da entidade (digitada, acessível) ---------- */
+    function montar(el) {
+      if (el._montado) return;
+      el.textContent = "";
+      el._fantasma = Object.assign(document.createElement("span"), { className: "fantasma" });
+      el._visual = Object.assign(document.createElement("span"), { className: "visual" });
+      el._leitor = Object.assign(document.createElement("span"), { className: "so-leitor" });
+      el._fantasma.setAttribute("aria-hidden", "true");
+      el._visual.setAttribute("aria-hidden", "true");
+      el.append(el._fantasma, el._visual, el._leitor);
+      el._montado = true;
+    }
+
+    async function escrever(el, texto, ritmo = 0.5) {
+      montar(el);
+      const marca = (el._marca = (el._marca || 0) + 1);
+      el._fantasma.textContent = texto;
+      el._leitor.textContent = texto;
+      if (reduz) { el._visual.textContent = texto; return; }
+      el._visual.textContent = "";
+      el._visual.classList.add("digitando");
+      let atual = "";
+      for (const letra of texto) {
+        if (marca !== el._marca) return;
+        atual += letra;
+        el._visual.textContent = atual;
+        await espera((sorteio(55, 145) + (/[,.]/.test(letra) ? 260 : 0)) * ritmo);
+      }
+      if (marca === el._marca) el._visual.classList.remove("digitando");
+    }
+
+    /* ---------- Interferência visual ---------- */
+    function criarRuido() {
+      const tela = $("ruido");
+      const ctx = tela.getContext("2d");
+      const lado = 200;
+      tela.width = tela.height = lado;
+      const imagem = ctx.createImageData(lado, lado);
+      const dados = imagem.data;
+      const quadro = () => {
+        for (let i = 0; i < dados.length; i += 4) {
+          dados[i] = dados[i + 1] = dados[i + 2] = Math.random() * 255;
+          dados[i + 3] = 255;
+        }
+        ctx.putImageData(imagem, 0, 0);
+      };
+      quadro();
+      if (reduz) return;
+      let ultimo = 0;
+      const laco = (t) => {
+        if (t - ultimo > 110 && !document.hidden) { quadro(); ultimo = t; }
+        requestAnimationFrame(laco);
+      };
+      requestAnimationFrame(laco);
+    }
+
+    function rajada(duracao = 220, intensidade = 10) {
+      if (reduz) return;
+      document.body.classList.add("falha");
+      rasgo.style.top = sorteio(5, 95) + "%";
+      rasgo.style.height = sorteio(2, 10) + "px";
+      turbulencia.setAttribute("seed", String(Math.floor(Math.random() * 100)));
+      turbulencia.setAttribute("baseFrequency", "0.002 " + sorteio(0.05, 0.25).toFixed(3));
+      deslocamento.setAttribute("scale", String(intensidade));
+      setTimeout(() => {
+        document.body.classList.remove("falha");
+        deslocamento.setAttribute("scale", "1.6");
+        turbulencia.setAttribute("baseFrequency", "0.004 0.07");
+      }, duracao);
+    }
+
+    function agendarFalhas() {
+      if (reduz) return;
+      setTimeout(() => {
+        if (!document.hidden) rajada(sorteio(110, 280), sorteio(6, 14));
+        agendarFalhas();
+      }, sorteio(2500, 8500));
+    }
+
+    /* ---------- Verificação da resposta ---------- */
+    const normalizar = (t) => t.normalize("NFC").replace(/\s+/g, "").toUpperCase();
+    const base64ParaBytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+
+    // Devolve o conteúdo do selo se a resposta o abrir; senão, null
+    async function abrirSelo(resposta) {
+      const bytes = base64ParaBytes(CFG.selado);
+      const sal = bytes.slice(0, 16);
+      const iv = bytes.slice(16, 28);
+      const dados = bytes.slice(28);
+      const material = await crypto.subtle.importKey(
+        "raw", new TextEncoder().encode(normalizar(resposta)), "PBKDF2", false, ["deriveKey"]
+      );
+      const chave = await crypto.subtle.deriveKey(
+        { name: "PBKDF2", salt: sal, iterations: CFG.iteracoes, hash: "SHA-256" },
+        material, { name: "AES-GCM", length: 256 }, false, ["decrypt"]
+      );
+      try {
+        return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, chave, dados));
+      } catch (e) {
+        return null; // resposta errada: o bloco não abre
+      }
+    }
+
+    let ultimoErro = -1;
+    function sortearErro() {
+      let i;
+      do { i = Math.floor(Math.random() * CFG.mensagensErro.length); }
+      while (i === ultimoErro && CFG.mensagensErro.length > 1);
+      ultimoErro = i;
+      return CFG.mensagensErro[i];
+    }
+
+    /* ---------- Área do código binário ---------- */
+    const ehBinario = (t) => /^[01\s]+$/.test(t) && /[01]/.test(t);
+    const formatar = (t) => {
+      const s = t.replace(/\s+/g, "");
+      return s.length % 8 === 0 ? s.match(/.{8}/g).join(" ") : s;
+    };
+
+    async function formarCodigo(alvo, alfabeto) {
+      if (!reduz) {
+        const passos = 26;
+        for (let p = 0; p <= passos; p++) {
+          const fixos = Math.floor((alvo.length * p) / passos);
+          let texto = "";
+          for (let i = 0; i < alvo.length; i++) {
+            texto += i < fixos || alvo[i] === " " ? alvo[i] : alfabeto[Math.floor(Math.random() * alfabeto.length)];
+          }
+          codigoEl.textContent = texto;
+          await espera(60);
+        }
+      }
+      codigoEl.textContent = alvo;
+    }
+
+    async function revelarCodigo(conteudo) {
+      const binario = ehBinario(conteudo);
+      const alvo = binario ? formatar(conteudo) : CFG.espacoReservado;
+
+      etapaTexto.hidden = true;
+      etapaCodigo.hidden = false;
+      codigoEl.classList.toggle("pendente", !binario);
+      legenda.hidden = binario;
+      codigoEl.textContent = alvo.replace(/[^ ]/g, " "); // reserva o espaço
+      window.scrollTo(0, 0);
+
+      document.body.classList.remove("apagando");        // a cena volta, agora com o código
+      await espera(reduz ? 0 : 1000);
+      await formarCodigo(alvo, binario ? "01" : "▒░▓");
+
+      if (binario) {
+        codigoEl.removeAttribute("aria-hidden");
+        copiar.hidden = false;
+      }
+    }
+
+    copiar.addEventListener("click", async () => {
+      const texto = codigoEl.textContent;
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(texto);
+        ok = true;
+      } catch (e) {
+        const faixa = document.createRange();
+        faixa.selectNodeContents(codigoEl);
+        const selecao = window.getSelection();
+        selecao.removeAllRanges();
+        selecao.addRange(faixa);
+        try { ok = document.execCommand("copy"); } catch (e2) { ok = false; }
+      }
+      copiar.textContent = ok ? "Copiado." : "Selecionado: copie manualmente.";
+      setTimeout(() => { copiar.textContent = "Copiar código"; }, 2200);
+    });
+
+    /* ---------- Envio da resposta ---------- */
+    let ocupado = false;
+
+    formulario.addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+      if (ocupado) return;
+
+      document.body.classList.remove("errou");
+      eco.classList.remove("ok");
+
+      if (!normalizar(campo.value)) {
+        escrever(eco, CFG.mensagemVazia);
+        campo.focus();
+        return;
+      }
+      if (!(window.crypto && crypto.subtle)) {
+        escrever(eco, CFG.mensagemSemSinal);
+        return;
+      }
+
+      ocupado = true;
+      botao.disabled = true;
+      let conteudo = null;
+      try { conteudo = await abrirSelo(campo.value); } catch (e) { conteudo = null; }
+
+      if (conteudo === null) {
+        // Errou
+        campo.value = "";
+        document.body.classList.add("errou");
+        rajada(380, 16);
+        escrever(eco, sortearErro());
+        ocupado = false;
+        botao.disabled = false;
+        campo.focus();
+        return;
+      }
+
+      // Acertou: confirmação, transição e área do código
+      campo.disabled = true;
+      eco.classList.add("ok");
+      escrever(eco, CFG.mensagemAcerto, 0.8);
+      rajada(700, 18);
+
+      await espera(reduz ? 400 : 2600);
+      document.body.classList.add("apagando");
+      await espera(reduz ? 200 : 1500);
+      await revelarCodigo(conteudo);
+    });
+
+    /* ---------- Sequência de entrada ---------- */
+    async function iniciar() {
+      criarRuido();
+      agendarFalhas();
+
+      // Quem já viu a mensagem nesta sessão (recarregou a página) espera menos
+      let vista = false;
+      try { vista = sessionStorage.getItem(CFG.chaveVista) === "1"; } catch (e) { /* ignora */ }
+      const ritmo = reduz ? 0 : vista ? 0.2 : 1;
+
+      await espera(1800 * ritmo);
+      for (const frase of frases) {
+        frase.classList.add("visivel");
+        await espera((2200 + frase.textContent.length * 38) * ritmo);
+      }
+      try { sessionStorage.setItem(CFG.chaveVista, "1"); } catch (e) { /* ignora */ }
+
+      formulario.classList.add("visivel");
+      formulario.scrollIntoView({ behavior: reduz ? "auto" : "smooth", block: "center" });
+      if (!toqueNaTela) campo.focus({ preventScroll: true });
+    }
+
+    iniciar();
+  })();
+  </script>
+</body>
+</html>
